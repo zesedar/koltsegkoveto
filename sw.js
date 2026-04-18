@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koltsegkoveto-v1';
+const CACHE_NAME = 'koltsegkoveto-v2';
 const FILES = [
   './',
   './index.html',

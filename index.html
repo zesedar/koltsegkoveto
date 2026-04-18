@@ -71,10 +71,14 @@
   .input-row {
     display: flex;
     gap: 8px;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
   }
-  input[type="number"] {
+  .tag-row {
+    margin-bottom: 10px;
+  }
+  input[type="number"], input[type="text"] {
     flex: 1;
+    width: 100%;
     background: #1a1a1a;
     border: 1px solid #262626;
     border-radius: 12px;
@@ -84,12 +88,13 @@
     outline: none;
     -webkit-appearance: none;
     appearance: none;
+    font-family: inherit;
   }
   input[type="number"]::-webkit-outer-spin-button,
   input[type="number"]::-webkit-inner-spin-button {
     -webkit-appearance: none; margin: 0;
   }
-  input[type="number"]:focus {
+  input[type="number"]:focus, input[type="text"]:focus {
     border-color: #3a7bd5;
   }
   .btn-add {
@@ -104,6 +109,30 @@
     min-width: 90px;
   }
   .btn-add:active { background: #2e63ab; }
+  .quick-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+    min-height: 0;
+  }
+  .quick-tags:empty { margin-bottom: 0; }
+  .tag-chip {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    color: #bbb;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .tag-chip:active { background: #262626; color: #fff; }
+  .tag-chip.active {
+    background: #1a2540;
+    border-color: #3a7bd5;
+    color: #cfe0ff;
+  }
   .list-header {
     display: flex;
     justify-content: space-between;
@@ -137,9 +166,19 @@
     border: 1px solid #262626;
     border-radius: 12px;
     padding: 12px 14px;
+    gap: 10px;
   }
   .entry-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+  .entry-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .entry-amount { font-size: 17px; font-weight: 500; color: #fff; }
+  .entry-tag {
+    font-size: 12px;
+    color: #cfe0ff;
+    background: #1a2540;
+    border: 1px solid #2a3a5a;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
   .entry-time { font-size: 12px; color: #666; }
   .btn-delete {
     background: transparent;
@@ -201,6 +240,12 @@
   <button id="add-btn" class="btn-add">Hozzáad</button>
 </div>
 
+<div class="tag-row">
+  <input id="tag" type="text" placeholder="Címke (pl. élelmiszer)" autocomplete="off">
+</div>
+
+<div id="quick-tags" class="quick-tags"></div>
+
 <div class="list-header">
   <h2>Tételek</h2>
   <button id="reset-btn" class="btn-reset">Nullázás</button>
@@ -215,15 +260,20 @@
 <script>
 (function() {
   const STORAGE_KEY = 'koltsegkoveto-entries';
+  const TAGS_KEY = 'koltsegkoveto-tag-usage';
+  const MAX_QUICK_TAGS = 6;
   let entries = [];
+  let tagUsage = {};
 
   const totalEl = document.getElementById('total');
   const countInfoEl = document.getElementById('count-info');
   const amountEl = document.getElementById('amount');
+  const tagEl = document.getElementById('tag');
   const addBtn = document.getElementById('add-btn');
   const resetBtn = document.getElementById('reset-btn');
   const listEl = document.getElementById('list');
   const emptyEl = document.getElementById('empty-state');
+  const quickTagsEl = document.getElementById('quick-tags');
 
   const formatFt = (n) => new Intl.NumberFormat('hu-HU').format(Math.round(n)) + ' Ft';
 
@@ -239,17 +289,58 @@
     return d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) + '. ' + time;
   };
 
-  function loadEntries() {
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+
+  const normalizeTag = (s) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+  function loadAll() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) entries = JSON.parse(raw);
     } catch (e) { entries = []; }
+    try {
+      const raw = localStorage.getItem(TAGS_KEY);
+      if (raw) tagUsage = JSON.parse(raw);
+    } catch (e) { tagUsage = {}; }
   }
 
   function saveEntries() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-    } catch (e) { console.error('Mentési hiba:', e); }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+    catch (e) { console.error('Mentési hiba:', e); }
+  }
+
+  function saveTagUsage() {
+    try { localStorage.setItem(TAGS_KEY, JSON.stringify(tagUsage)); }
+    catch (e) { console.error('Címke mentési hiba:', e); }
+  }
+
+  function bumpTagUsage(tag) {
+    if (!tag) return;
+    const key = normalizeTag(tag);
+    if (!key) return;
+    tagUsage[key] = (tagUsage[key] || 0) + 1;
+    saveTagUsage();
+  }
+
+  function renderQuickTags() {
+    const sorted = Object.entries(tagUsage)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, MAX_QUICK_TAGS);
+    quickTagsEl.innerHTML = '';
+    const currentTag = normalizeTag(tagEl.value);
+    sorted.forEach(([tag]) => {
+      const btn = document.createElement('button');
+      btn.className = 'tag-chip' + (tag === currentTag ? ' active' : '');
+      btn.textContent = tag;
+      btn.addEventListener('click', () => {
+        tagEl.value = tag;
+        renderQuickTags();
+        amountEl.focus();
+      });
+      quickTagsEl.appendChild(btn);
+    });
   }
 
   function render() {
@@ -260,6 +351,7 @@
       countInfoEl.textContent = 'Még nincs tétel';
       listEl.innerHTML = '';
       emptyEl.style.display = 'block';
+      renderQuickTags();
       return;
     }
 
@@ -271,9 +363,15 @@
     sorted.forEach(entry => {
       const row = document.createElement('div');
       row.className = 'entry';
+      const tagHtml = entry.tag
+        ? '<span class="entry-tag">' + escapeHtml(entry.tag) + '</span>'
+        : '';
       row.innerHTML =
         '<div class="entry-info">' +
-          '<span class="entry-amount">' + formatFt(entry.amount) + '</span>' +
+          '<div class="entry-top">' +
+            '<span class="entry-amount">' + formatFt(entry.amount) + '</span>' +
+            tagHtml +
+          '</div>' +
           '<span class="entry-time">' + formatTime(entry.timestamp) + '</span>' +
         '</div>' +
         '<button data-id="' + entry.id + '" class="btn-delete del-btn" aria-label="Törlés">' +
@@ -285,18 +383,24 @@
     listEl.querySelectorAll('.del-btn').forEach(btn => {
       btn.addEventListener('click', () => deleteEntry(btn.getAttribute('data-id')));
     });
+
+    renderQuickTags();
   }
 
   function addEntry() {
     const raw = amountEl.value.trim();
     const val = parseFloat(raw);
     if (!raw || isNaN(val) || val <= 0) { amountEl.focus(); return; }
+    const tag = normalizeTag(tagEl.value);
     entries.push({
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
       amount: Math.round(val),
+      tag: tag || null,
       timestamp: Date.now()
     });
+    if (tag) bumpTagUsage(tag);
     amountEl.value = '';
+    // A címkét szándékosan bent hagyjuk, hogy egymás után több tétel rögzíthető legyen ugyanazzal a címkével
     saveEntries();
     render();
     amountEl.focus();
@@ -310,7 +414,7 @@
 
   function resetAll() {
     if (entries.length === 0) return;
-    if (!confirm('Biztosan törlöd az összes tételt?')) return;
+    if (!confirm('Biztosan törlöd az összes tételt?\n(A címke lista megmarad.)')) return;
     entries = [];
     saveEntries();
     render();
@@ -318,12 +422,13 @@
 
   addBtn.addEventListener('click', addEntry);
   amountEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') addEntry(); });
+  tagEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') addEntry(); });
+  tagEl.addEventListener('input', renderQuickTags);
   resetBtn.addEventListener('click', resetAll);
 
-  loadEntries();
+  loadAll();
   render();
 
-  // PWA telepítés kezelése (Android Chrome)
   let deferredPrompt;
   const installHint = document.getElementById('install-hint');
   const installBtn = document.getElementById('install-btn');
@@ -346,7 +451,6 @@
     installHint.classList.remove('show');
   });
 
-  // Service worker regisztráció
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch(err => {

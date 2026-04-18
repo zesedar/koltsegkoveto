@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Költségek">
+<title>Költségkövető</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #0f0f0f;
+    color: #f5f5f5;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+  body {
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    max-width: 600px;
+    margin: 0 auto;
+  }
+  .header {
+    padding: 16px 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header h1 {
+    font-size: 15px;
+    font-weight: 500;
+    margin: 0;
+    color: #888;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .total-card {
+    background: #1a1a1a;
+    border: 1px solid #262626;
+    border-radius: 16px;
+    padding: 24px 20px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .total-label {
+    font-size: 12px;
+    color: #888;
+    margin: 0 0 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .total-amount {
+    font-size: 48px;
+    font-weight: 600;
+    margin: 0;
+    color: #fff;
+    letter-spacing: -1px;
+  }
+  .total-info {
+    font-size: 13px;
+    color: #666;
+    margin: 8px 0 0;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  input[type="number"] {
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #262626;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 17px;
+    color: #fff;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none; margin: 0;
+  }
+  input[type="number"]:focus {
+    border-color: #3a7bd5;
+  }
+  .btn-add {
+    background: #3a7bd5;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 0 20px;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    min-width: 90px;
+  }
+  .btn-add:active { background: #2e63ab; }
+  .list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 20px 0 10px;
+  }
+  .list-header h2 {
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .btn-reset {
+    background: transparent;
+    color: #e55;
+    border: 1px solid #3a1f1f;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn-reset:active { background: #2a1515; }
+  .entries { display: flex; flex-direction: column; gap: 6px; }
+  .entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #1a1a1a;
+    border: 1px solid #262626;
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .entry-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+  .entry-amount { font-size: 17px; font-weight: 500; color: #fff; }
+  .entry-time { font-size: 12px; color: #666; }
+  .btn-delete {
+    background: transparent;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #888;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .btn-delete:active { background: #2a1515; color: #e55; }
+  .empty {
+    text-align: center;
+    padding: 40px 16px;
+    color: #555;
+    font-size: 14px;
+  }
+  .install-hint {
+    background: #1a2540;
+    border: 1px solid #2a3a5a;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: #aac;
+    margin-bottom: 12px;
+    display: none;
+  }
+  .install-hint.show { display: block; }
+  .install-hint button {
+    background: #3a7bd5; color: #fff; border: none;
+    border-radius: 8px; padding: 6px 12px; font-size: 13px;
+    margin-left: 8px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Költségkövető</h1>
+</div>
+
+<div id="install-hint" class="install-hint">
+  <span>Telepítsd főképernyőre</span>
+  <button id="install-btn">Telepítés</button>
+</div>
+
+<div class="total-card">
+  <p class="total-label">Összes kiadás</p>
+  <p id="total" class="total-amount">0 Ft</p>
+  <p id="count-info" class="total-info">Még nincs tétel</p>
+</div>
+
+<div class="input-row">
+  <input id="amount" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="Összeg (Ft)">
+  <button id="add-btn" class="btn-add">Hozzáad</button>
+</div>
+
+<div class="list-header">
+  <h2>Tételek</h2>
+  <button id="reset-btn" class="btn-reset">Nullázás</button>
+</div>
+
+<div id="list" class="entries"></div>
+
+<div id="empty-state" class="empty">
+  Írj be egy összeget és nyomd meg a Hozzáad gombot.
+</div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'koltsegkoveto-entries';
+  let entries = [];
+
+  const totalEl = document.getElementById('total');
+  const countInfoEl = document.getElementById('count-info');
+  const amountEl = document.getElementById('amount');
+  const addBtn = document.getElementById('add-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const listEl = document.getElementById('list');
+  const emptyEl = document.getElementById('empty-state');
+
+  const formatFt = (n) => new Intl.NumberFormat('hu-HU').format(Math.round(n)) + ' Ft';
+
+  const formatTime = (ts) => {
+    const d = new Date(ts);
+    const now = new Date();
+    const isToday = d.toDateString() === now.toDateString();
+    const yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1);
+    const isYesterday = d.toDateString() === yesterday.toDateString();
+    const time = d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+    if (isToday) return 'Ma ' + time;
+    if (isYesterday) return 'Tegnap ' + time;
+    return d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) + '. ' + time;
+  };
+
+  function loadEntries() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) entries = JSON.parse(raw);
+    } catch (e) { entries = []; }
+  }
+
+  function saveEntries() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    } catch (e) { console.error('Mentési hiba:', e); }
+  }
+
+  function render() {
+    const total = entries.reduce((sum, e) => sum + e.amount, 0);
+    totalEl.textContent = formatFt(total);
+
+    if (entries.length === 0) {
+      countInfoEl.textContent = 'Még nincs tétel';
+      listEl.innerHTML = '';
+      emptyEl.style.display = 'block';
+      return;
+    }
+
+    countInfoEl.textContent = entries.length + ' tétel';
+    emptyEl.style.display = 'none';
+
+    const sorted = [...entries].sort((a, b) => b.timestamp - a.timestamp);
+    listEl.innerHTML = '';
+    sorted.forEach(entry => {
+      const row = document.createElement('div');
+      row.className = 'entry';
+      row.innerHTML =
+        '<div class="entry-info">' +
+          '<span class="entry-amount">' + formatFt(entry.amount) + '</span>' +
+          '<span class="entry-time">' + formatTime(entry.timestamp) + '</span>' +
+        '</div>' +
+        '<button data-id="' + entry.id + '" class="btn-delete del-btn" aria-label="Törlés">' +
+          '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4h10M6.5 4V2.5h3V4M5 4l.5 9h5L11 4"/></svg>' +
+        '</button>';
+      listEl.appendChild(row);
+    });
+
+    listEl.querySelectorAll('.del-btn').forEach(btn => {
+      btn.addEventListener('click', () => deleteEntry(btn.getAttribute('data-id')));
+    });
+  }
+
+  function addEntry() {
+    const raw = amountEl.value.trim();
+    const val = parseFloat(raw);
+    if (!raw || isNaN(val) || val <= 0) { amountEl.focus(); return; }
+    entries.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      amount: Math.round(val),
+      timestamp: Date.now()
+    });
+    amountEl.value = '';
+    saveEntries();
+    render();
+    amountEl.focus();
+  }
+
+  function deleteEntry(id) {
+    entries = entries.filter(e => e.id !== id);
+    saveEntries();
+    render();
+  }
+
+  function resetAll() {
+    if (entries.length === 0) return;
+    if (!confirm('Biztosan törlöd az összes tételt?')) return;
+    entries = [];
+    saveEntries();
+    render();
+  }
+
+  addBtn.addEventListener('click', addEntry);
+  amountEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') addEntry(); });
+  resetBtn.addEventListener('click', resetAll);
+
+  loadEntries();
+  render();
+
+  // PWA telepítés kezelése (Android Chrome)
+  let deferredPrompt;
+  const installHint = document.getElementById('install-hint');
+  const installBtn = document.getElementById('install-btn');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installHint.classList.add('show');
+  });
+
+  installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installHint.classList.remove('show');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    installHint.classList.remove('show');
+  });
+
+  // Service worker regisztráció
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(err => {
+        console.log('SW regisztráció sikertelen:', err);
+      });
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
